@@ -177,3 +177,67 @@ All development and hardware testing are performed at the developers' own risk.
 **Device:** Samsung Galaxy J2 Pro 2018 (SM-J250M)  
 **Architecture:** ARM64  
 **Maintainer:** [@joojbrenad-ux](https://github.com/joojbrenad-ux)
+
+# Patch for Display.
+
+Mount your SD's pmos_root partition in any folder and use these Two commands for SystemD to use a TouchScreen Patch:
+
+1.
+
+sudo tee /mnt/pmos/usr/local/sbin/imagis-touchscreen-fix.sh > /dev/null <<'EOF'
+#!/bin/sh
+set -eu
+
+DEV="4-0050"
+DRV="/sys/bus/i2c/drivers/imagis-touchscreen"
+DEVICE="/sys/bus/i2c/devices/$DEV"
+
+# Wait for the touchscreen device and driver
+for i in $(seq 1 30); of
+    if [ -e "$DEVICE" ] && [ -e "$DRV/unbind" ] && [ -e "$DRV/bind" ]; then
+        break
+    fi
+    sleep 1
+done
+
+if [ ! -e "$DEVICE" ]; then
+    echo "Imagis touchscreen device not found"
+    exit 1
+fi
+
+if [ -L "$DEVICE/driver" ]; then
+    echo "$DEV" > "$DRV/unbind"
+    sleep 2
+fi
+
+echo "$DEV" > "$DRV/bind"
+
+echo "Imagis IST3038H reinitialized successfully"
+EOF
+
+sudo chmod 755 /mnt/pmos/usr/local/sbin/imagis-touchscreen-fix.sh
+
+2.
+
+sudo mkdir -p /mnt/pmos/etc/systemd/system
+
+sudo tee /mnt/pmos/etc/systemd/system/imagis-touchscreen-fix.service > /dev/null <<'EOF'
+[Unit]
+Description=Imagis IST3038H Touchscreen Reinitialization
+After=systemd-udev-settle.service
+Wants=systemd-udev-settle.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/imagis-touchscreen-fix.sh
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+3.
+
+sudo mkdir -p /mnt/pmos/etc/systemd/system/multi-user.target.wants
+
+sudo ln -s ../imagis-touchscreen-fix.service \
+/mnt/pmos/etc/systemd/system/multi-user.target.wants/imagis-touchscreen-fix.service
