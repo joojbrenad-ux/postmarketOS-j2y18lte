@@ -244,3 +244,13 @@ sudo ln -s ../imagis-touchscreen-fix.service \
 # for Wi-Fi.
 
 It is not working at the moment. We are working on a patch for this.
+
+# Installation and Testing
+
+To install and test postmarketOS, first flash the `u-boot.img` file (from the releases) to the BOOT partition using Heimdall Flash:
+
+sudo heimdall flash --BOOT u-boot.img
+
+Next, unzip `samsung-j2y18lte.zip` to extract `samsung-j2y18lte.img` (the postmarketOS image) and flash it onto an SD card using balenaEtcher. You can insert the SD card into the device now if you wish to proceed with the initial boot.
+
+BUT BEFORE THE FIRST BOOT: Please read the "Patch for Display" section in this README to ensure the touchscreen functions correctly and to avoid issues during use.
