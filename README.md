@@ -1,11 +1,10 @@
-# postmarketOS-j2y18lte
-PostMarketOS Port for j2y18lte with Mainline Kernel.
+# postmarketOS — Samsung Galaxy J2 Pro (j2y18lte)
 
-# postmarketOS Port — Samsung Galaxy J2 Pro (j2y18lte)
+**Unofficial postmarketOS port for the Samsung Galaxy J2 Pro 2018.**
 
-<p align="center">
-  **Unofficial postmarketOS Port for Samsung Galaxy J2 Pro 2018**
-</p>
+> **Development status: Experimental**
+>
+> This port is under active development. Some hardware components are working, while others still require investigation and testing.
 
 ## Device Information
 
@@ -32,7 +31,7 @@ This project aims to bring **postmarketOS** to the Samsung Galaxy J2 Pro 2018 (`
 
 postmarketOS is a Linux distribution based on Alpine Linux, designed for mobile devices.
 
-The port involves adapting the Linux kernel, Device Tree, hardware drivers, boot process and userspace components to the J2 Pro.
+The port involves adapting the Linux kernel, Device Tree, hardware drivers, boot process, and userspace components to the J2 Pro.
 
 The main goal is to provide a functional ARM64 Linux environment on this device.
 
@@ -44,19 +43,19 @@ The main goal is to provide a functional ARM64 Linux environment on this device.
 | Device Tree | Under development |
 | Boot process | Under development |
 | Touchscreen | Working |
-| Display | Correction under development |
+| Display | Under investigation |
 | GPU acceleration | Under investigation |
 | Audio | To be tested |
-| Wi-Fi | To be tested |
+| Wi-Fi | Not working — under investigation |
 | Bluetooth | To be tested |
 
 ## Hardware Support
 
 ### Touchscreen — Imagis IST3038H
 
-The device uses an Imagis IST3038H capacitive touchscreen connected through I²C.
+The J2 Pro uses an Imagis IST3038H capacitive touchscreen connected through I²C.
 
-Detected hardware:
+**Detected hardware:**
 
 - Compatible string: `imagis,ist3038h`
 - I²C address: `0x50`
@@ -65,7 +64,7 @@ Detected hardware:
 - Interrupt GPIO: `65`
 - Power GPIO: `91`
 
-Kernel driver:
+**Kernel driver:**
 
 `drivers/input/touchscreen/imagis.c`
 
@@ -75,115 +74,25 @@ After investigation and testing, the touchscreen started working on the J2 Pro.
 
 **Result: Touchscreen working!**
 
-### Display — Samsung EA8061S
+### Touchscreen Initialization Fix
 
-The J2 Pro uses a Samsung EA8061S display panel.
+A systemd service is provided to reinitialize the Imagis touchscreen during startup.
 
-During testing, a kernel crash was identified in the panel power-management sequence.
+This workaround was necessary because the touchscreen driver required a manual unbind/bind sequence to initialize correctly.
 
-The relevant call trace included:
+#### 1. Create the initialization script
 
-- `regulator_disable`
-- `ea8061s_unprepare`
-- `drm_panel_unprepare`
-- `panel_bridge_atomic_post_disable`
+Mount the `pmOS_root` partition of your microSD card on `/mnt/pmos`.
 
-This identified the panel's regulator shutdown sequence as the area requiring correction.
-
-#### Display correction
-
-The final correction should be documented here:
-
-- **Affected component:** EA8061S panel driver
-- **Affected function:** `ea8061s_unprepare()`
-- **Root cause:** Regulator handling during panel shutdown
-- **Applied patch:** To be documented with the corresponding commit
-- **Validation:** To be recorded after testing
-
-## Device Tree
-
-Main Device Tree source:
-
-`arch/arm64/boot/dts/qcom/msm8917-samsung-j2y18lte.dts`
-
-The Device Tree describes the hardware configuration, including:
-
-- I²C controllers
-- Touchscreen
-- GPIO assignments
-- Regulators
-- Display panel
-- Interrupts
-- Hardware peripherals
-
-## Development Environment
-
-Development is performed on Fedora Workstation using an ARM64 cross-compilation toolchain.
-
-Main workspace:
-
-`~/pmOS-j2y18lte`
-
-Kernel source:
-
-`~/pmOS-j2y18lte/kernel-source`
-
-## Testing
-
-Hardware testing is performed directly on the Samsung Galaxy J2 Pro.
-
-The device can be accessed through USB networking using SSH:
+Run:
 
 ```bash
-ssh user@172.16.42.1
+sudo mkdir -p /mnt/pmos/usr/local/sbin
 ```
 
-Useful diagnostic commands:
+Create the script:
 
 ```bash
-dmesg
-```
-
-```bash
-cat /proc/bus/input/devices
-```
-
-```bash
-ls /sys/bus/i2c/devices/4-0050/
-```
-
-## Project Goals
-
-- [x] Detect the Imagis IST3038H touchscreen
-- [x] Register the touchscreen as a Linux input device
-- [x] Get the touchscreen working
-- [ ] Document and validate the display correction
-- [ ] Complete kernel hardware support
-- [ ] Validate GPU acceleration
-- [ ] Validate audio and connectivity
-- [ ] Improve overall system stability
-
-## Disclaimer
-
-This is an unofficial community development project.
-
-It is not affiliated with or endorsed by Samsung or the postmarketOS project.
-
-All development and hardware testing are performed at the developers' own risk.
-
----
-
-**Project:** postmarketOS — `j2y18lte` Port  
-**Device:** Samsung Galaxy J2 Pro 2018 (SM-J250M)  
-**Architecture:** ARM64  
-**Maintainer:** [@joojbrenad-ux](https://github.com/joojbrenad-ux)
-
-# Patch for Display.
-
-Mount your SD's pmos_root partition in any folder and use these Two commands for SystemD to use a TouchScreen Patch:
-
-1.
-
 sudo tee /mnt/pmos/usr/local/sbin/imagis-touchscreen-fix.sh > /dev/null <<'EOF'
 #!/bin/sh
 set -eu
@@ -192,7 +101,7 @@ DEV="4-0050"
 DRV="/sys/bus/i2c/drivers/imagis-touchscreen"
 DEVICE="/sys/bus/i2c/devices/$DEV"
 
-for i in $(seq 1 30); of
+for i in $(seq 1 30); do
     if [ -e "$DEVICE" ] && [ -e "$DRV/unbind" ] && [ -e "$DRV/bind" ]; then
         break
     fi
@@ -210,14 +119,15 @@ if [ -L "$DEVICE/driver" ]; then
 fi
 
 echo "$DEV" > "$DRV/bind"
-
 echo "Imagis IST3038H reinitialized successfully"
 EOF
 
 sudo chmod 755 /mnt/pmos/usr/local/sbin/imagis-touchscreen-fix.sh
+```
 
-2.
+#### 2. Create the systemd service
 
+```bash
 sudo mkdir -p /mnt/pmos/etc/systemd/system
 
 sudo tee /mnt/pmos/etc/systemd/system/imagis-touchscreen-fix.service > /dev/null <<'EOF'
@@ -233,24 +143,184 @@ ExecStart=/usr/local/sbin/imagis-touchscreen-fix.sh
 [Install]
 WantedBy=multi-user.target
 EOF
+```
 
-3.
+#### 3. Enable the service
 
+```bash
 sudo mkdir -p /mnt/pmos/etc/systemd/system/multi-user.target.wants
 
 sudo ln -s ../imagis-touchscreen-fix.service \
-/mnt/pmos/etc/systemd/system/multi-user.target.wants/imagis-touchscreen-fix.service
+    /mnt/pmos/etc/systemd/system/multi-user.target.wants/imagis-touchscreen-fix.service
+```
 
-# for Wi-Fi.
+This workaround has been tested on the J2 Pro.
 
-It is not working at the moment. We are working on a patch for this.
+### Display — Samsung EA8061S
 
-# Installation and Testing
+The J2 Pro uses a Samsung EA8061S display panel.
 
-To install and test postmarketOS, first flash the `u-boot.img` file (from the releases) to the BOOT partition using Heimdall Flash:
+During development, a kernel crash was identified in the panel power-management sequence.
 
+The relevant call trace included:
+
+- `regulator_disable`
+- `ea8061s_unprepare`
+- `drm_panel_unprepare`
+- `panel_bridge_atomic_post_disable`
+
+The panel's regulator shutdown sequence was identified as the area requiring correction.
+
+**Display correction status:**
+
+- Affected component: EA8061S panel driver
+- Affected function: `ea8061s_unprepare()`
+- Investigation area: Regulator handling during panel shutdown
+- Applied patch: To be documented with its corresponding commit
+- Validation: Pending documentation
+
+### Wi-Fi — Qualcomm WCNSS
+
+Wi-Fi is currently not working.
+
+The WCNSS remote processor is detected by the kernel, but firmware initialization fails.
+
+Current investigation areas:
+
+- WCNSS firmware loading
+- Firmware segment compatibility
+- Qualcomm WCNSS regulator configuration
+- Device Tree configuration
+- Remote processor communication
+
+The firmware files currently being investigated include:
+
+- `wcnss.mdt`
+- `wcnss.bXX`
+- `WCNSS_cfg.dat`
+- `WCNSS_qcom_cfg.ini`
+- `WCNSS_qcom_wlan_nv.bin`
+
+A working Wi-Fi configuration has not yet been achieved.
+
+**Status: Under development.**
+
+## Device Tree
+
+Main Device Tree source:
+
+`arch/arm64/boot/dts/qcom/msm8917-samsung-j2y18lte.dts`
+
+The Device Tree describes the hardware configuration, including:
+
+- I²C controllers
+- Touchscreen
+- GPIO assignments
+- Regulators
+- Display panel
+- Interrupts
+- Hardware peripherals
+- Qualcomm remote processors
+
+## Development Environment
+
+Development is performed on Fedora Workstation using an ARM64 cross-compilation toolchain.
+
+**Main workspace:**
+
+`~/pmOS-j2y18lte`
+
+**Kernel source:**
+
+`~/pmOS-j2y18lte/kernel-source`
+
+## Testing
+
+Hardware testing is performed directly on the Samsung Galaxy J2 Pro.
+
+The device can be accessed through USB networking using SSH:
+
+```bash
+ssh user@172.16.42.1
+```
+
+Useful diagnostic commands:
+
+```bash
+dmesg
+cat /proc/bus/input/devices
+ls /sys/bus/i2c/devices/4-0050/
+```
+
+## Installation and Testing
+
+### Requirements
+
+- Samsung Galaxy J2 Pro 2018 (SM-J250M / `j2y18lte`)
+- microSD card
+- `u-boot.img`
+- `samsung-j2y18lte.zip`
+- Heimdall Flash
+- balenaEtcher
+
+### 1. Flash U-Boot
+
+Flash the `u-boot.img` file from the project releases to the device's BOOT partition using Heimdall:
+
+```bash
 sudo heimdall flash --BOOT u-boot.img
+```
 
-Next, unzip `samsung-j2y18lte.zip` to extract `samsung-j2y18lte.img` (the postmarketOS image) and flash it onto an SD card using balenaEtcher. You can insert the SD card into the device now if you wish to proceed with the initial boot.
+Make sure the BOOT partition name matches the partition layout of your device.
 
-BUT BEFORE THE FIRST BOOT: Please read the "Patch for Display" section in this README to ensure the touchscreen functions correctly and to avoid issues during use.
+### 2. Prepare the microSD card
+
+Extract the image:
+
+```bash
+unzip samsung-j2y18lte.zip
+```
+
+This should produce:
+
+`samsung-j2y18lte.img`
+
+Use balenaEtcher to flash `samsung-j2y18lte.img` onto the microSD card.
+
+### 3. Prepare the touchscreen fix
+
+Before the first boot, mount the microSD card's `pmOS_root` partition and follow the **Touchscreen Initialization Fix** instructions above.
+
+### 4. Boot the device
+
+Insert the microSD card into the Samsung Galaxy J2 Pro and proceed with testing.
+
+Hardware support is still experimental. Not all components are expected to work.
+
+## Project Goals
+
+- [x] Detect the Imagis IST3038H touchscreen
+- [x] Register the touchscreen as a Linux input device
+- [x] Get the touchscreen working
+- [x] Implement a touchscreen initialization workaround
+- [ ] Document and validate the display correction
+- [ ] Complete kernel hardware support
+- [ ] Validate GPU acceleration
+- [ ] Enable Wi-Fi
+- [ ] Validate Bluetooth and audio
+- [ ] Improve overall system stability
+
+## Disclaimer
+
+This is an unofficial community development project.
+
+It is not affiliated with or endorsed by Samsung or the postmarketOS project.
+
+All development and hardware testing are performed at the developers' own risk.
+
+---
+
+**Project:** postmarketOS — `j2y18lte` Port  
+**Device:** Samsung Galaxy J2 Pro 2018 (SM-J250M)  
+**Architecture:** ARM64  
+**Maintainer:** [@joojbrenad-ux](https://github.com/joojbrenad-ux)
