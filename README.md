@@ -192,7 +192,6 @@ DEV="4-0050"
 DRV="/sys/bus/i2c/drivers/imagis-touchscreen"
 DEVICE="/sys/bus/i2c/devices/$DEV"
 
-# Wait for the touchscreen device and driver
 for i in $(seq 1 30); of
     if [ -e "$DEVICE" ] && [ -e "$DRV/unbind" ] && [ -e "$DRV/bind" ]; then
         break
@@ -241,3 +240,7 @@ sudo mkdir -p /mnt/pmos/etc/systemd/system/multi-user.target.wants
 
 sudo ln -s ../imagis-touchscreen-fix.service \
 /mnt/pmos/etc/systemd/system/multi-user.target.wants/imagis-touchscreen-fix.service
+
+# for Wi-Fi.
+
+It is not working at the moment. We are working on a patch for this.
