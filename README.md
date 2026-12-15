@@ -324,3 +324,7 @@ All development and hardware testing are performed at the developers' own risk.
 **Device:** Samsung Galaxy J2 Pro 2018 (SM-J250M)  
 **Architecture:** ARM64  
 **Maintainer:** [@joojbrenad-ux](https://github.com/joojbrenad-ux)
+
+# Contributing
+
+Hey everyone, if you’d like to contribute to the port, feel free to do so! It would be a huge help—for instance, you could help fix the Wi-Fi, Bluetooth, and more. Spoiler: it’s completely optional!
